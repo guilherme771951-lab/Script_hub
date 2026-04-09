@@ -1,0 +1,509 @@
+--[[
+    GHZIN HUB - PAREDÃO DA SAUDADE (Edição Mega Completa)
+    Funcionalidades:
+    - Speed Hack, Pulo Infinito
+    - Lista de Players com Teleport
+    - Zoom da Câmera, Trava de Cabeça
+    - Macros de Chat (mensagens rápidas)
+    - Anti-AFK, Auto-Falar
+    - Efeitos visuais (highlight, tamanho, invisibilidade)
+    - Otimização Ultra FPS (preserva skins e nomes)
+    - Interface com abas, minimizável, salvamento de configurações
+--]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local TextService = game:GetService("TextService")
+
+-- ========== CONFIGURAÇÕES GLOBAIS ==========
+local config = {
+    speed = 16,
+    infJump = false,
+    ultraFPS = false,
+    cameraZoom = 14,
+    cameraLock = false,   -- trava a câmera atrás do personagem
+    antiAFK = false,
+    autoTalk = false,
+    autoTalkDelay = 10,
+    msgMacros = {"Olá!", "Tudo bem?", "Vamos conversar", "Tchau!"},
+    highlightFriends = false,
+    friendList = {},      -- nomes dos amigos
+    invisLevel = 0,       -- 0=não, 1=semi, 2=full
+    bodySize = 1,         -- escala do personagem
+    removeProps = false,  -- remover objetos decorativos
+}
+
+-- ========== GUI PRINCIPAL ==========
+local gui = Instance.new("ScreenGui")
+gui.Name = "GhzinHub"
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("CoreGui")
+
+-- Frame principal
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 350, 0, 480)
+main.Position = UDim2.new(0.5, -175, 0.5, -240)
+main.BackgroundColor3 = Color3.fromRGB(15,15,25)
+main.BackgroundTransparency = 0.1
+main.BorderSizePixel = 0
+main.Parent = gui
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 12)
+mainCorner.Parent = main
+
+-- Barra de título com botões minimizar/fechar
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 40)
+titleBar.BackgroundColor3 = Color3.fromRGB(25,25,35)
+titleBar.BackgroundTransparency = 0.2
+titleBar.BorderSizePixel = 0
+titleBar.Parent = main
+Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 12)
+
+local titleText = Instance.new("TextLabel")
+titleText.Size = UDim2.new(1, -70, 1, 0)
+titleText.Position = UDim2.new(0, 10, 0, 0)
+titleText.BackgroundTransparency = 1
+titleText.Text = "GHZIN HUB"
+titleText.TextColor3 = Color3.fromRGB(0,200,255)
+titleText.TextSize = 24
+titleText.Font = Enum.Font.Bangers
+titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.Parent = titleBar
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 30, 0, 30)
+minBtn.Position = UDim2.new(1, -70, 0, 5)
+minBtn.BackgroundColor3 = Color3.fromRGB(80,80,100)
+minBtn.Text = "−"
+minBtn.TextColor3 = Color3.new(1,1,1)
+minBtn.TextSize = 22
+minBtn.Font = Enum.Font.Bangers
+minBtn.Parent = titleBar
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 8)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -35, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200,50,50)
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.TextSize = 18
+closeBtn.Font = Enum.Font.Bangers
+closeBtn.Parent = titleBar
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+
+-- Barra minimizada
+local miniBar = Instance.new("Frame")
+miniBar.Size = UDim2.new(0, 120, 0, 35)
+miniBar.Position = UDim2.new(1, -130, 0, 10)
+miniBar.BackgroundColor3 = Color3.fromRGB(15,15,25)
+miniBar.BorderSizePixel = 1
+miniBar.BorderColor3 = Color3.fromRGB(0,200,255)
+miniBar.Visible = false
+miniBar.Parent = gui
+Instance.new("UICorner", miniBar).CornerRadius = UDim.new(0, 10)
+
+local miniText = Instance.new("TextLabel")
+miniText.Size = UDim2.new(1, -35, 1, 0)
+miniText.BackgroundTransparency = 1
+miniText.Text = "GHZIN"
+miniText.TextColor3 = Color3.fromRGB(0,200,255)
+miniText.TextSize = 14
+miniText.Font = Enum.Font.Bangers
+miniText.Parent = miniBar
+
+local restoreBtn = Instance.new("TextButton")
+restoreBtn.Size = UDim2.new(0, 28, 0, 28)
+restoreBtn.Position = UDim2.new(1, -33, 0, 3)
+restoreBtn.BackgroundColor3 = Color3.fromRGB(80,80,100)
+restoreBtn.Text = "+"
+restoreBtn.TextColor3 = Color3.new(1,1,1)
+restoreBtn.TextSize = 18
+restoreBtn.Font = Enum.Font.Bangers
+restoreBtn.Parent = miniBar
+Instance.new("UICorner", restoreBtn).CornerRadius = UDim.new(0, 8)
+
+local minimized = false
+minBtn.MouseButton1Click:Connect(function()
+    minimized = true
+    main.Visible = false
+    miniBar.Visible = true
+end)
+restoreBtn.MouseButton1Click:Connect(function()
+    minimized = false
+    main.Visible = true
+    miniBar.Visible = false
+end)
+closeBtn.MouseButton1Click:Connect(function()
+    gui:Destroy()
+    config.ultraFPS = false  -- desliga otimizações
+    disableUltraFPS()
+    print("GHZIN HUB - Encerrado")
+end)
+
+-- Arrastar painel (suporte mobile e PC)
+local dragActive = false, dragStart, frameStart
+titleBar.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragActive = true
+        dragStart = i.Position
+        frameStart = main.Position
+    end
+end)
+titleBar.InputEnded:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragActive = false
+    end
+end)
+UserInputService.InputChanged:Connect(function(i)
+    if dragActive and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
+        local delta = i.Position - dragStart
+        main.Position = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + delta.X, frameStart.Y.Scale, frameStart.Y.Offset + delta.Y)
+    end
+end)
+
+-- ========== SISTEMA DE ABAS ==========
+local tabContainer = Instance.new("Frame")
+tabContainer.Size = UDim2.new(1, 0, 0, 40)
+tabContainer.Position = UDim2.new(0, 0, 0, 40)
+tabContainer.BackgroundTransparency = 1
+tabContainer.Parent = main
+
+local tabs = {"Movimento", "Players", "Camera", "Chat", "Aparência", "Misc"}
+local currentTab = 1
+local tabButtons = {}
+local contentFrame = Instance.new("Frame")
+contentFrame.Size = UDim2.new(1, -20, 1, -90)
+contentFrame.Position = UDim2.new(0, 10, 0, 85)
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = main
+
+-- Criar botões das abas
+for i, name in ipairs(tabs) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1/#tabs, -4, 1, -4)
+    btn.Position = UDim2.new((i-1)/#tabs, 2, 0, 2)
+    btn.Text = name
+    btn.BackgroundColor3 = Color3.fromRGB(35,35,50)
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextSize = 14
+    btn.Font = Enum.Font.GothamBold
+    btn.Parent = tabContainer
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    tabButtons[i] = btn
+    
+    btn.MouseButton1Click:Connect(function()
+        for j, b in ipairs(tabButtons) do
+            b.BackgroundColor3 = (j == i) and Color3.fromRGB(0,150,200) or Color3.fromRGB(35,35,50)
+        end
+        currentTab = i
+        updateTabContent()
+    end)
+end
+tabButtons[1].BackgroundColor3 = Color3.fromRGB(0,150,200)
+
+-- Função para atualizar conteúdo da aba (será definida depois)
+local function updateTabContent() end
+
+-- ========== VARIÁVEIS DE UI ==========
+local uiElements = {}  -- para guardar referências e limpar ao trocar de aba
+
+-- ========== FUNÇÕES ÚTEIS ==========
+local function notify(text, color)
+    local notif = Instance.new("TextLabel")
+    notif.Size = UDim2.new(0, 300, 0, 40)
+    notif.Position = UDim2.new(0.5, -150, 0, -50)
+    notif.BackgroundColor3 = color or Color3.fromRGB(30,30,50)
+    notif.Text = text
+    notif.TextColor3 = Color3.new(1,1,1)
+    notif.TextSize = 14
+    notif.Font = Enum.Font.Gotham
+    notif.TextXAlignment = Enum.TextXAlignment.Center
+    notif.Parent = gui
+    Instance.new("UICorner", notif).CornerRadius = UDim.new(0, 8)
+    local tween = TweenService:Create(notif, TweenInfo.new(0.3), {Position = UDim2.new(0.5, -150, 0, 20)})
+    tween:Play()
+    task.wait(2)
+    tween = TweenService:Create(notif, TweenInfo.new(0.3), {Position = UDim2.new(0.5, -150, 0, -50)})
+    tween:Play()
+    task.wait(0.4)
+    notif:Destroy()
+end
+
+-- ========== FUNÇÕES DAS ABAS ==========
+
+-- Aba Movimento (já existente)
+function createMovementTab()
+    local container = Instance.new("ScrollingFrame")
+    container.Size = UDim2.new(1, 0, 1, 0)
+    container.BackgroundTransparency = 1
+    container.ScrollBarThickness = 4
+    container.CanvasSize = UDim2.new(0, 0, 0, 220)
+    container.Parent = contentFrame
+    uiElements.movement = container
+    
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 8)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = container
+    
+    -- Speed
+    local speedBox = Instance.new("TextBox")
+    speedBox.Size = UDim2.new(1, -20, 0, 35)
+    speedBox.BackgroundColor3 = Color3.fromRGB(30,30,45)
+    speedBox.Text = "⚡ Velocidade: " .. config.speed
+    speedBox.TextColor3 = Color3.fromRGB(200,200,255)
+    speedBox.TextSize = 14
+    speedBox.Font = Enum.Font.GothamBold
+    speedBox.Parent = container
+    Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 6)
+    speedBox.FocusLost:Connect(function()
+        local n = tonumber(speedBox.Text:match("%d+"))
+        if n and n>=16 and n<=100 then
+            config.speed = n
+            if LP.Character and LP.Character:FindFirstChild("Humanoid") then
+                LP.Character.Humanoid.WalkSpeed = config.speed
+            end
+        end
+        speedBox.Text = "⚡ Velocidade: " .. config.speed
+    end)
+    
+    -- Pulo infinito
+    local jumpBtn = Instance.new("TextButton")
+    jumpBtn.Size = UDim2.new(1, -20, 0, 35)
+    jumpBtn.BackgroundColor3 = config.infJump and Color3.fromRGB(80,40,80) or Color3.fromRGB(35,35,50)
+    jumpBtn.Text = config.infJump and "🦘 Pulo Infinito: ON" or "🦘 Pulo Infinito: OFF"
+    jumpBtn.TextColor3 = Color3.new(1,1,1)
+    jumpBtn.TextSize = 14
+    jumpBtn.Font = Enum.Font.GothamBold
+    jumpBtn.Parent = container
+    Instance.new("UICorner", jumpBtn).CornerRadius = UDim.new(0, 6)
+    jumpBtn.MouseButton1Click:Connect(function()
+        config.infJump = not config.infJump
+        jumpBtn.Text = config.infJump and "🦘 Pulo Infinito: ON" or "🦘 Pulo Infinito: OFF"
+        jumpBtn.BackgroundColor3 = config.infJump and Color3.fromRGB(80,40,80) or Color3.fromRGB(35,35,50)
+    end)
+    
+    -- Reset speed
+    local resetBtn = Instance.new("TextButton")
+    resetBtn.Size = UDim2.new(1, -20, 0, 30)
+    resetBtn.BackgroundColor3 = Color3.fromRGB(50,50,70)
+    resetBtn.Text = "⟳ Resetar Velocidade (16)"
+    resetBtn.TextColor3 = Color3.new(1,1,1)
+    resetBtn.TextSize = 13
+    resetBtn.Font = Enum.Font.GothamBold
+    resetBtn.Parent = container
+    Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0, 6)
+    resetBtn.MouseButton1Click:Connect(function()
+        config.speed = 16
+        if LP.Character and LP.Character:FindFirstChild("Humanoid") then
+            LP.Character.Humanoid.WalkSpeed = 16
+        end
+        speedBox.Text = "⚡ Velocidade: 16"
+    end)
+    
+    -- Ultra FPS (mesmo do script anterior)
+    local fpsBtn = Instance.new("TextButton")
+    fpsBtn.Size = UDim2.new(1, -20, 0, 40)
+    fpsBtn.BackgroundColor3 = config.ultraFPS and Color3.fromRGB(200,50,50) or Color3.fromRGB(35,35,50)
+    fpsBtn.Text = config.ultraFPS and "🚀 MODO ULTRA FPS: ON 🔥" or "🚀 MODO ULTRA FPS: OFF"
+    fpsBtn.TextColor3 = Color3.new(1,1,1)
+    fpsBtn.TextSize = 14
+    fpsBtn.Font = Enum.Font.GothamBold
+    fpsBtn.Parent = container
+    Instance.new("UICorner", fpsBtn).CornerRadius = UDim.new(0, 6)
+    
+    -- Funções Ultra FPS (preservam players)
+    local function enableUltraFPS()
+        Lighting.FogEnd = 0
+        Lighting.FogStart = 999999
+        Lighting.GlobalShadows = false
+        Lighting.Brightness = 2
+        Lighting.ClockTime = 12
+        Workspace.WaterQuality = Enum.WaterQuality.Simple
+        Workspace.WaterReflects = false
+        Workspace.WaterRefracts = false
+        Workspace.WaterWaveStrength = 0
+        for _, v in pairs(Workspace:GetDescendants()) do
+            if v:IsA("Model") and v:FindFirstChild("Humanoid") then goto skip end
+            pcall(function()
+                if v:IsA("ParticleEmitter") or v:IsA("Fire") or v:IsA("Smoke") or v:IsA("Sparkles") or v:IsA("Trail") then
+                    v.Enabled = false; v.Visible = false
+                end
+                if v:IsA("Decal") or v:IsA("Texture") then
+                    local parent = v.Parent
+                    if not (parent and parent:IsA("Model") and parent:FindFirstChild("Humanoid")) then
+                        v.Transparency = 1; v.Visible = false
+                    end
+                end
+                if v:IsA("BasePart") and not v:IsDescendantOf(LP.Character) then
+                    v.Material = Enum.Material.Plastic; v.Reflectance = 0
+                end
+                if v:IsA("PointLight") or v:IsA("SpotLight") or v:IsA("SurfaceLight") then v.Enabled = false end
+                if v:IsA("BloomEffect") or v:IsA("BlurEffect") or v:IsA("SunRaysEffect") or v:IsA("ColorCorrectionEffect") then v.Enabled = false end
+            end)
+            ::skip::
+        end
+    end
+    local function disableUltraFPS()
+        Lighting.FogEnd = 100000; Lighting.FogStart = 0
+        Lighting.GlobalShadows = true; Lighting.Brightness = 1; Lighting.ClockTime = 14
+        Workspace.WaterQuality = Enum.WaterQuality.High; Workspace.WaterReflects = true
+        Workspace.WaterRefracts = true; Workspace.WaterWaveStrength = 0.5
+        for _, v in pairs(Workspace:GetDescendants()) do
+            pcall(function()
+                if v:IsA("ParticleEmitter") or v:IsA("Fire") or v:IsA("Smoke") or v:IsA("Sparkles") or v:IsA("Trail") then
+                    v.Enabled = true; v.Visible = true
+                end
+                if v:IsA("Decal") or v:IsA("Texture") then
+                    v.Transparency = 0; v.Visible = true
+                end
+                if v:IsA("PointLight") or v:IsA("SpotLight") or v:IsA("SurfaceLight") then v.Enabled = true end
+                if v:IsA("BloomEffect") or v:IsA("BlurEffect") or v:IsA("SunRaysEffect") or v:IsA("ColorCorrectionEffect") then v.Enabled = true end
+            end)
+        end
+    end
+    -- Loop de manutenção
+    task.spawn(function()
+        while gui and gui.Parent do
+            if config.ultraFPS then
+                for _, v in pairs(Workspace:GetDescendants()) do
+                    if v:IsA("Model") and v:FindFirstChild("Humanoid") then goto skip2 end
+                    pcall(function()
+                        if v:IsA("ParticleEmitter") or v:IsA("Fire") or v:IsA("Smoke") then v.Enabled = false end
+                        if v:IsA("Decal") then
+                            local parent = v.Parent
+                            if not (parent and parent:IsA("Model") and parent:FindFirstChild("Humanoid")) then
+                                v.Transparency = 1
+                            end
+                        end
+                    end)
+                    ::skip2::
+                end
+            end
+            task.wait(0.5)
+        end
+    end)
+    fpsBtn.MouseButton1Click:Connect(function()
+        config.ultraFPS = not config.ultraFPS
+        if config.ultraFPS then enableUltraFPS() else disableUltraFPS() end
+        fpsBtn.Text = config.ultraFPS and "🚀 MODO ULTRA FPS: ON 🔥" or "🚀 MODO ULTRA FPS: OFF"
+        fpsBtn.BackgroundColor3 = config.ultraFPS and Color3.fromRGB(200,50,50) or Color3.fromRGB(35,35,50)
+    end)
+end
+
+-- Aba Players (lista de jogadores com teleporte)
+function createPlayersTab()
+    local container = Instance.new("ScrollingFrame")
+    container.Size = UDim2.new(1, 0, 1, 0)
+    container.BackgroundTransparency = 1
+    container.ScrollBarThickness = 6
+    container.CanvasSize = UDim2.new(0, 0, 0, 200)
+    container.Parent = contentFrame
+    uiElements.players = container
+    
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 5)
+    layout.SortOrder = Enum.SortOrder.Name
+    layout.Parent = container
+    
+    local function refreshPlayers()
+        for _, c in pairs(container:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+        local playersList = {}
+        for _, plr in pairs(Players:GetPlayers()) do
+            if plr ~= LP then table.insert(playersList, plr) end
+        end
+        if #playersList == 0 then
+            local empty = Instance.new("TextLabel")
+            empty.Size = UDim2.new(1, -20, 0, 40)
+            empty.BackgroundTransparency = 1
+            empty.Text = "Nenhum outro player no servidor"
+            empty.TextColor3 = Color3.fromRGB(150,150,150)
+            empty.TextSize = 14
+            empty.Font = Enum.Font.Gotham
+            empty.Parent = container
+            return
+        end
+        for _, plr in pairs(playersList) do
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(1, -20, 0, 40)
+            btn.BackgroundColor3 = Color3.fromRGB(40,40,60)
+            btn.Text = "📡 " .. plr.Name
+            btn.TextColor3 = Color3.fromRGB(200,200,255)
+            btn.TextSize = 13
+            btn.Font = Enum.Font.GothamBold
+            btn.TextXAlignment = Enum.TextXAlignment.Left
+            btn.Parent = container
+            Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+            btn.MouseButton1Click:Connect(function()
+                if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and LP.Character then
+                    local targetCF = plr.Character.HumanoidRootPart.CFrame
+                    LP.Character.HumanoidRootPart.CFrame = targetCF + Vector3.new(0, 3, 0)
+                    notify("Teleportado para " .. plr.Name, Color3.fromRGB(0,150,0))
+                else
+                    notify("Player sem personagem", Color3.fromRGB(200,0,0))
+                end
+            end)
+        end
+        container.CanvasSize = UDim2.new(0, 0, 0, #playersList * 45 + 10)
+    end
+    
+    refreshPlayers()
+    Players.PlayerAdded:Connect(refreshPlayers)
+    Players.PlayerRemoving:Connect(refreshPlayers)
+    -- atualização periódica
+    task.spawn(function()
+        while gui and gui.Parent do
+            if currentTab == 2 and container.Parent then
+                refreshPlayers()
+            end
+            task.wait(3)
+        end
+    end)
+end
+
+-- Aba Camera
+function createCameraTab()
+    local container = Instance.new("ScrollingFrame")
+    container.Size = UDim2.new(1, 0, 1, 0)
+    container.BackgroundTransparency = 1
+    container.ScrollBarThickness = 4
+    container.CanvasSize = UDim2.new(0, 0, 0, 160)
+    container.Parent = contentFrame
+    uiElements.camera = container
+    
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 10)
+    layout.Parent = container
+    
+    -- Zoom slider (textbox)
+    local zoomBox = Instance.new("TextBox")
+    zoomBox.Size = UDim2.new(1, -20, 0, 35)
+    zoomBox.BackgroundColor3 = Color3.fromRGB(30,30,45)
+    zoomBox.Text = "🔍 Zoom: " .. config.cameraZoom
+    zoomBox.TextColor3 = Color3.fromRGB(200,200,255)
+    zoomBox.TextSize = 14
+    zoomBox.Font = Enum.Font.GothamBold
+    zoomBox.Parent = container
+    Instance.new("UICorner", zoomBox).CornerRadius = UDim.new(0, 6)
+    zoomBox.FocusLost:Connect(function()
+        local n = tonumber(zoomBox.Text:match("%d+"))
+        if n and n>=5 and n<=30 then
+            config.cameraZoom = n
+            if Camera then Camera.FieldOfView = config.cameraZoom end
+        end
+        zoomBox.Text = "🔍 Zoom: " .. config.cameraZoom
+    end)
+    
+    -- Trava de câmera (terceira pessoa)
+    local lockBtn = Instance.new("TextButton")
+    lockBtn.Size = UDim2.new(1, -20, 0, 35)
+    lockBtn.Back
